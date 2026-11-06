@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ClientResponseError, RecordModel, UnsubscribeFunc } from "pocketbase";
 import { Preferences } from '@capacitor/preferences'; // Bộ nhớ chuẩn Native App
-import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, redeemHostCode } from "../lib/pb";
+import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, redeemHostCode, currentHostName } from "../lib/pb";
 import QrCode from "./QrCode";
 import QrScanner from "./QrScanner";
 import { AnimNum, RoomIntro, Shuttle, buzz, useMotionFlag } from "./motion";
 import { setUiChoice } from "./uiChoice";
+import HostAccountDialog from "./HostAccount";
 
 // Ô nhập / nhãn trên nền tối
 const DIN = "w-full rounded-xl bg-[#0e1422] border border-slate-700 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-lime-400";
@@ -580,6 +581,7 @@ export default function ModernApp() {
   const [isBusy, setIsBusy] = useState(false);
   // Máy được cấp quyền chủ sân (qua link/QR chủ sân) mới thấy nút Tạo phòng
   const [canHost, setCanHost] = useState(false);
+  const [hostDialog, setHostDialog] = useState(false); // hộp Tài khoản / Đăng nhập chủ sân
   const [myUserId, setMyUserId] = useState(""); // tài khoản (ẩn danh) của máy này
   const [calledAlert, setCalledAlert] = useState(false); // khách vừa được gọi vào sân
   const [scannerOpen, setScannerOpen] = useState(false); // quét QR bằng camera trong app
@@ -1421,7 +1423,13 @@ export default function ModernApp() {
               </Link>
             )}
           </div>
+          <button onClick={() => setHostDialog(true)} className="br-fade mt-5 text-sm font-semibold text-slate-400 hover:text-white [animation-delay:1100ms]">
+            <i className={`fa-solid ${canHost ? 'fa-user-shield' : 'fa-right-to-bracket'} mr-1.5 text-lime-400`}></i>{canHost ? 'Tài khoản chủ sân' : 'Đăng nhập chủ sân'}
+            {canHost && !currentHostName() && <span className="ml-2 rounded-full bg-amber-400/15 text-amber-300 text-[11px] px-2 py-0.5">chưa đặt PIN</span>}
+          </button>
         </div>
+
+        {hostDialog && <HostAccountDialog onClose={() => setHostDialog(false)} onChanged={(h) => { setCanHost(h); if (h) setCurrentScreen('role_select'); }} />}
 
         {/* THẺ BẢN QUYỀN IDEAN Ở TRANG CHỦ */}
         <div className="absolute bottom-4 inset-x-0 z-30 text-center text-[11px] text-slate-500">

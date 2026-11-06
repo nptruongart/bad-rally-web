@@ -6,6 +6,7 @@ import type { RecordModel } from "pocketbase";
 import { pb, ensureAuth, isHostAccount } from "../../lib/pb";
 import { daysLeft, sessionDate, sessionText, sessionTime, type SessionSnapshot } from "../../lib/session";
 import { formatDiff } from "../../lib/score";
+import HostAccountDialog from "../HostAccount";
 
 type Row = SessionSnapshot & { id: string };
 
@@ -22,6 +23,8 @@ export default function SessionHistory() {
   const [open, setOpen] = useState<Row | null>(null);
   const [now, setNow] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [login, setLogin] = useState(false);
+  const [reload, setReload] = useState(0); // tăng lên → tải lại (sau khi đăng nhập chủ sân)
 
   useEffect(() => {
     let alive = true;
@@ -35,7 +38,7 @@ export default function SessionHistory() {
       } catch (e) { console.error(e); if (alive) setState("error"); }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [reload]);
 
   const copy = async (s: Row) => {
     const txt = sessionText(s);
@@ -63,7 +66,13 @@ export default function SessionHistory() {
         </div>
 
         {state === "loading" && <div className="space-y-2.5">{[0, 1, 2].map(i => <div key={i} className="h-20 rounded-2xl bg-white/[0.04] animate-pulse"></div>)}</div>}
-        {state === "notHost" && <Empty icon="fa-lock" title="Chỉ chủ sân mới có lịch sử buổi chơi" text="Máy này chưa có quyền chủ sân." />}
+        {state === "notHost" && (
+          <>
+            <Empty icon="fa-lock" title="Chỉ chủ sân mới có lịch sử buổi chơi" text="Máy này chưa là chủ sân. Đăng nhập bằng tên + PIN chủ sân để xem." />
+            <button onClick={() => setLogin(true)} className="mt-3 w-full rounded-full bg-lime-400 hover:bg-lime-300 text-slate-950 font-bold py-3.5"><i className="fa-solid fa-right-to-bracket mr-2"></i>Đăng nhập chủ sân</button>
+          </>
+        )}
+        {login && <HostAccountDialog onClose={() => setLogin(false)} onChanged={h => { if (h) { setState("loading"); setReload(r => r + 1); } }} />}
         {state === "error" && <Empty icon="fa-wifi" title="Không tải được lịch sử" text="Kiểm tra mạng rồi mở lại trang." />}
         {state === "ready" && !open && rows.length === 0 && <Empty icon="fa-clock-rotate-left" title="Chưa có buổi chơi nào" text="Khi chủ sân thoát phòng, kết quả buổi đó sẽ hiện ở đây trong 30 ngày." />}
 

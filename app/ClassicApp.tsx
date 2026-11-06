@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ClientResponseError, RecordModel, UnsubscribeFunc } from "pocketbase";
 import { Preferences } from '@capacitor/preferences'; // Bộ nhớ chuẩn Native App
-import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, redeemHostCode } from "../lib/pb";
+import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, redeemHostCode, currentHostName } from "../lib/pb";
 import QrCode from "./QrCode";
 import QrScanner from "./QrScanner";
 import { setUiChoice } from "./uiChoice";
+import HostAccountDialog from "./HostAccount";
 import { unlockAudio, alertCalledToCourt, stopTitleFlash } from "../lib/alerts";
 import { pickMatch, genderOf, effectiveCategory, fitsCategory, teamFitsCategory, type MatchRecord, type MatchCategory } from "../lib/matchmaking";
 import { buildSession, hasContent, sessionMatches } from "../lib/session";
@@ -537,6 +538,7 @@ export default function ClassicApp() {
   const [isBusy, setIsBusy] = useState(false);
   // Máy được cấp quyền chủ sân (qua link/QR chủ sân) mới thấy nút Tạo phòng
   const [canHost, setCanHost] = useState(false);
+  const [hostDialog, setHostDialog] = useState(false); // hộp Tài khoản / Đăng nhập chủ sân
   const [myUserId, setMyUserId] = useState(""); // tài khoản (ẩn danh) của máy này
   const [calledAlert, setCalledAlert] = useState(false); // khách vừa được gọi vào sân
   const [scannerOpen, setScannerOpen] = useState(false); // quét QR bằng camera trong app
@@ -1393,7 +1395,14 @@ export default function ClassicApp() {
               </Link>
             )}
           </div>
+          <div className="mt-4">
+            <button onClick={() => setHostDialog(true)} className="bg-black text-white border-[3px] border-black text-xs font-black uppercase tracking-widest py-2 px-4 shadow-[3px_3px_0_0_#facc15] hover:translate-x-[1px] hover:translate-y-[1px] transition-all">
+              <i className={`fa-solid ${canHost ? 'fa-user-shield' : 'fa-right-to-bracket'} mr-2`}></i>{canHost ? 'Tài khoản chủ sân' : 'Đăng nhập chủ sân'}{canHost && !currentHostName() && <span className="ml-2 text-yellow-300">(chưa đặt PIN)</span>}
+            </button>
+          </div>
         </div>
+
+        {hostDialog && <HostAccountDialog onClose={() => setHostDialog(false)} onChanged={(h) => { setCanHost(h); if (h) setCurrentScreen('role_select'); }} />}
 
         {/* THẺ BẢN QUYỀN IDEAN Ở TRANG CHỦ */}
         <div className="absolute bottom-4 z-50 text-[10px] font-black uppercase tracking-wider px-3 py-1.5 bg-white border-2 border-black shadow-[2px_2px_0_0_#000]">
