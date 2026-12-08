@@ -1,11 +1,11 @@
 // Xuất thẻ mã QR để in/gửi. Chạy: node brand/build-qr.mjs
 //  - public/qr-app.png: QR người chơi (khung vàng), mở trang chủ app.
-//  - private/qr-chu-san.png: QR chủ sân (khung đỏ). Chỉ dựng lại khi file cũ đã có: đọc link từ ảnh cũ,
-//    không in link ra màn hình. Thư mục private/ không đưa lên git.
+//  - private/qr-quan-ly.png: QR quản lý (khung xanh dương), mở trang /quan-ly. Thư mục private/ không đưa lên git.
+//  (Thẻ QR chủ sân khung đỏ đã ngừng dùng từ 08/12/2026: chủ sân đăng nhập bằng tên + PIN.)
 import sharp from 'sharp';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
-import { existsSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { art, NAVY } from './_parts.mjs';
@@ -51,12 +51,10 @@ await write(card({ url: APP_URL, frame: '#facc15', title: 'Quét để vào app 
   join(root, 'public', 'qr-app.png'), APP_URL);
 console.log('public/qr-app.png: xong, đã quét thử lại đúng');
 
-const hostFile = join(root, 'private', 'qr-chu-san.png');
-if (existsSync(hostFile)) {
-  const link = await decode(hostFile);
-  if (!link.startsWith(APP_URL + '/?host=')) console.log('private/qr-chu-san.png: không đọc được link chủ sân từ ảnh cũ, giữ nguyên');
-  else {
-    await write(card({ url: link, frame: '#dc2626', title: 'Mã QR CHỦ SÂN', sub: 'Quét một lần để nhận quyền tạo phòng', note: 'Không gửi vào nhóm chung' }), hostFile, link);
-    console.log('private/qr-chu-san.png: xong, đã quét thử lại đúng (link giữ nguyên như ảnh cũ)');
-  }
-}
+// QR quản lý (khung xanh dương): mở trang /quan-ly. Link không bí mật (vào được vẫn phải có mật khẩu quản trị),
+// nhưng thẻ chỉ dành cho người quản lý nên để trong private/.
+const adminUrl = APP_URL + '/quan-ly';
+mkdirSync(join(root, 'private'), { recursive: true });
+await write(card({ url: adminUrl, frame: '#2563eb', title: 'Mã QR QUẢN LÝ', sub: 'Cấp, khóa, gia hạn tài khoản chủ sân', note: 'Chỉ dành cho người quản lý' }),
+  join(root, 'private', 'qr-quan-ly.png'), adminUrl);
+console.log('private/qr-quan-ly.png: xong, đã quét thử lại đúng');

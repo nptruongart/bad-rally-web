@@ -1,5 +1,5 @@
 "use client";
-// Trang quản lý (/quan-ly): người quản lý Bad Rally đăng nhập bằng tài khoản quản trị PocketBase rồi
+// Trang quản lý (/quan-ly): người quản lý Bad Rally đăng nhập bằng tài khoản quản lý (collection managers) rồi
 // tạo tài khoản chủ sân (tên + PIN), khóa / mở, đặt hạn dùng, cấp lại PIN. Chủ sân không tự đăng ký được.
 import { useCallback, useState } from "react";
 import Link from "next/link";
@@ -91,7 +91,7 @@ export default function ManageHosts() {
 
         {!signedIn ? (
           <form onSubmit={e => { e.preventDefault(); login(); }} className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-2.5">
-            <p className="text-sm text-slate-300 mb-1">Đăng nhập bằng tài khoản quản trị của máy chủ Bad Rally.</p>
+            <p className="text-sm text-slate-300 mb-1">Đăng nhập bằng tài khoản quản lý Bad Rally.</p>
             <input className={IN} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email quản lý" autoComplete="username" />
             <input className={IN} type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Mật khẩu" autoComplete="current-password" />
             <button disabled={busy || !email || !password} className="w-full rounded-full bg-lime-400 hover:bg-lime-300 text-slate-950 font-bold py-3 disabled:opacity-50">{busy ? "Đang đăng nhập…" : "Đăng nhập quản lý"}</button>

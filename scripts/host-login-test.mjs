@@ -34,6 +34,16 @@ const H = "/api/badrally/admin/hosts";
 const su = (await api("/api/collections/_superusers/auth-with-password", { body: { identity: admin.email, password: admin.password } })).j.token;
 const guest = await anonDevice();
 
+// ---- Tài khoản quản lý (trang /quan-ly dùng tài khoản này, không dùng quản trị PocketBase) ----
+const mg = await api("/api/collections/managers/auth-with-password", { body: { identity: admin.email, password: admin.password } });
+check(mg.status === 200 && !!mg.j.token, "quản lý đăng nhập bằng tài khoản quản lý (cùng email + mật khẩu quản trị lúc khởi tạo)");
+check((await api("/api/collections/managers/auth-with-password", { body: { identity: admin.email, password: "sai-mat-khau-0000" } })).status === 400, "sai mật khẩu quản lý bị từ chối");
+check((await api("/api/badrally/admin/hosts", { token: mg.j.token })).status === 200, "tài khoản quản lý xem được danh sách chủ sân");
+check((await api("/api/collections/users/records", { token: mg.j.token })).j?.items?.length === 0 || (await api("/api/collections/users/records", { token: mg.j.token })).status >= 400, "tài khoản quản lý không đọc được bảng người dùng");
+check((await api("/api/collections", { token: mg.j.token })).status >= 400, "tài khoản quản lý không có quyền quản trị máy chủ");
+check((await api("/api/collections/managers/records", { token: guest.token, body: { email: "x" + rnd() + "@lau.test", password: "matkhau-lau-123", passwordConfirm: "matkhau-lau-123" } })).status >= 400, "không ai tự tạo được tài khoản quản lý");
+check((await api("/api/collections/sessions/records", { token: mg.j.token })).j?.items?.length === 0, "tài khoản quản lý không đọc được lịch sử buổi chơi của chủ sân");
+
 // ---- Chỉ quản lý mới vào được phần quản lý ----
 check((await api(H)).status === 401, "chưa đăng nhập không xem được danh sách tài khoản");
 check((await api(H, { token: guest.token })).status === 403, "người chơi thường không xem được danh sách tài khoản");
@@ -51,7 +61,7 @@ const name = "Sân Thử " + rnd().slice(0, 4);
 check((await api(H, { token: su, body: { name, pin: "123456" } })).status === 400, "PIN dễ đoán bị từ chối");
 check((await api(H, { token: su, body: { name: "a<b", pin: "482913" } })).status === 400, "tên có ký tự lạ bị từ chối");
 check((await api(H, { token: su, body: { name, pin: "482913", expires: "31/12/2027" } })).status === 400, "hạn dùng sai định dạng bị từ chối");
-const made = await api(H, { token: su, body: { name, pin: "482913", note: "ghi chú thử" } });
+const made = await api(H, { token: mg.j.token, body: { name, pin: "482913", note: "ghi chú thử" } });
 check(made.status === 200 && made.j.name === name && made.j.active === true && made.j.hasPin === true, "quản lý tạo tài khoản chủ sân (tên có dấu + PIN)");
 const id = made.j.id;
 check(!("host_pin_hash" in made.j) && !("pin" in made.j), "kết quả tạo không trả lại PIN");

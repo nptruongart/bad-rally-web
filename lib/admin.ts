@@ -1,7 +1,8 @@
 import PocketBase, { BaseAuthStore } from 'pocketbase';
 import { PUBLIC_APP_URL } from './pb';
 
-// Trang quản lý (/quan-ly): quản trị viên PocketBase đăng nhập để cấp / khóa tài khoản chủ sân.
+// Trang quản lý (/quan-ly): đăng nhập bằng tài khoản QUẢN LÝ (collection managers, chỉ có quyền cấp / khóa tài khoản
+// chủ sân) — không phải tài khoản quản trị PocketBase, vì máy chủ thật chặn đăng nhập quản trị từ internet.
 // Dùng kết nối riêng, phiên chỉ giữ trong bộ nhớ (đóng hoặc tải lại trang là thoát) → không lẫn với tài khoản
 // người chơi / chủ sân của máy và không để lại quyền quản trị trên máy.
 const admin = new PocketBase(process.env.NEXT_PUBLIC_PB_URL || PUBLIC_APP_URL, new BaseAuthStore());
@@ -26,7 +27,7 @@ const call = async <T,>(path: string, body?: unknown): Promise<T> => {
 export const adminSignedIn = () => admin.authStore.isValid;
 export const adminLogout = () => admin.authStore.clear();
 export async function adminLogin(email: string, password: string): Promise<void> {
-  try { await admin.collection('_superusers').authWithPassword(email, password); }
+  try { await admin.collection('managers').authWithPassword(email, password); }
   catch (e) {
     const status = (e as { status?: number })?.status;
     throw new Error(status === 400 ? 'Email hoặc mật khẩu quản lý không đúng.' : status === 429 ? 'Thử quá nhiều lần, đợi một lát rồi thử lại.' : 'Không kết nối được máy chủ, thử lại.');
