@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { ClientResponseError, RecordModel, UnsubscribeFunc } from "pocketbase";
 import { Preferences } from '@capacitor/preferences'; // Bộ nhớ chuẩn Native App
-import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, redeemHostCode, currentHostName } from "../lib/pb";
+import { pb, ensureAuth, roomIdFromPin, PUBLIC_APP_URL, isHostAccount, currentHostName } from "../lib/pb";
 import QrCode from "./QrCode";
 import QrScanner from "./QrScanner";
 import { setUiChoice } from "./uiChoice";
@@ -168,16 +168,16 @@ const dict = {
     calledTitle: "TỚI LƯỢT BẠN!",
     calledCourt: "{court}",
     calledOk: "OK, RA SÂN",
-    hostGranted: "Máy này đã được cấp quyền Chủ sân! Giờ bạn có thể tạo phòng.",
-    hostRedeemError: "Không kích hoạt được quyền chủ sân",
+    hostSignedOut: "Máy này không còn đăng nhập tài khoản chủ sân (tài khoản bị khóa, hết hạn hoặc PIN đã đổi). Hãy đăng nhập lại để tiếp tục điều khiển phòng.",
+    hostCodeRetired: "Mã QR chủ sân (khung đỏ) đã ngừng dùng. Hãy đăng nhập bằng tên + PIN chủ sân do quản lý cấp.",
     scanQr: "Quét mã QR",
     scanTitle: "Quét mã QR",
-    scanHint: "Đưa mã QR của phòng (hoặc mã chủ sân) vào khung vàng",
+    scanHint: "Đưa mã QR của phòng vào khung vàng",
     scanCancel: "Đóng",
     scanNoCamera: "Không mở được camera. Hãy cho phép app dùng camera trong Cài đặt của điện thoại, hoặc nhập mã phòng 6 số.",
     scanAppQr: "Đây là mã mở app. Hãy quét mã QR của phòng trên máy chủ sân, hoặc nhập mã phòng 6 số.",
     scanUnknown: "Mã QR này không phải của Bad Rally.",
-    noHostPermission: "Máy này chưa có quyền tạo phòng. Hãy xin người quản lý mã QR chủ sân.",
+    noHostPermission: "Máy này chưa đăng nhập tài khoản chủ sân. Hãy đăng nhập bằng tên + PIN do quản lý cấp.",
     categories: { any: "Tự do", MD: "Đôi nam", WD: "Đôi nữ", XD: "Nam nữ" } as Record<MatchCategory, string>,
     categoryNeed: { any: "4 người", MD: "4 nam", WD: "4 nữ", XD: "2 nam + 2 nữ" } as Record<MatchCategory, string>,
     alertCategoryNotEnough: "Không đủ người cho trận {cat}! (cần {need}, đang chờ: {m} nam, {f} nữ)",
@@ -360,16 +360,16 @@ const dict = {
     calledTitle: "YOUR TURN!",
     calledCourt: "{court}",
     calledOk: "OK, GOING",
-    hostGranted: "This device now has Host access! You can create rooms.",
-    hostRedeemError: "Could not activate host access",
+    hostSignedOut: "This device is no longer signed in as a host (account locked, expired, or PIN changed). Sign in again to keep running the room.",
+    hostCodeRetired: "The host QR code is no longer used. Sign in with the host name + PIN issued by the manager.",
     scanQr: "Scan QR code",
     scanTitle: "Scan QR code",
-    scanHint: "Point at the room QR (or host QR) inside the yellow frame",
+    scanHint: "Point at the room QR inside the yellow frame",
     scanCancel: "Close",
     scanNoCamera: "Can't open the camera. Allow camera access in your phone settings, or type the 6-digit room PIN.",
     scanAppQr: "This QR just opens the app. Scan the room QR on the host's device, or type the 6-digit room PIN.",
     scanUnknown: "This QR code isn't from Bad Rally.",
-    noHostPermission: "This device cannot create rooms yet. Ask the organizer for the host QR code.",
+    noHostPermission: "This device is not signed in as a host. Sign in with the host name + PIN issued by the manager.",
     categories: { any: "Open", MD: "Men's", WD: "Women's", XD: "Mixed" } as Record<MatchCategory, string>,
     categoryNeed: { any: "4 players", MD: "4 men", WD: "4 women", XD: "2 men + 2 women" } as Record<MatchCategory, string>,
     alertCategoryNotEnough: "Not enough players for a {cat} match! (need {need}, waiting: {m} men, {f} women)",
@@ -536,7 +536,7 @@ export default function ClassicApp() {
   const [guestSkill, setGuestSkill] = useState<SkillLevel>("Trung bình");
   const [guestGender, setGuestGender] = useState<Gender>('M');
   const [isBusy, setIsBusy] = useState(false);
-  // Máy được cấp quyền chủ sân (qua link/QR chủ sân) mới thấy nút Tạo phòng
+  // Máy đang đăng nhập tài khoản chủ sân (tên + PIN do quản lý cấp) mới thấy nút Tạo phòng
   const [canHost, setCanHost] = useState(false);
   const [hostDialog, setHostDialog] = useState(false); // hộp Tài khoản / Đăng nhập chủ sân
   const [myUserId, setMyUserId] = useState(""); // tài khoản (ẩn danh) của máy này
@@ -602,18 +602,19 @@ export default function ClassicApp() {
         const hostCode = params.get('host')?.trim();
         if (urlPin || hostCode) window.history.replaceState(null, '', window.location.pathname);
 
-        // Mở link/QR chủ sân (?host=MÃ) → cấp quyền chủ sân cho máy này
-        if (hostCode) {
-            redeemHostCode(hostCode)
-                .then(() => { setCanHost(true); setCurrentScreen('role_select'); alert(dict.VI.hostGranted); })
-                .catch((e: ClientResponseError) => alert(dict.VI.hostRedeemError + (e?.response?.message ? ': ' + e.response.message : '')));
-        }
 
         const initSession = async () => {
             try {
                 const { value } = await Preferences.get({ key: 'badRallySession' });
                 const saved = value ? JSON.parse(value) : null;
                 setCanHost(isHostAccount());
+                // Phiên đã lưu có thể cũ (tài khoản vừa bị khóa / hết hạn / được gia hạn) → hỏi lại server rồi cập nhật
+                ensureAuth().then(() => {
+                    setCanHost(isHostAccount());
+                    if (saved?.role === 'host' && !isHostAccount()) { alert(dict.VI.hostSignedOut); setHostDialog(true); }
+                }).catch(() => { /* mất mạng: giữ theo phiên đã lưu */ });
+                // Link/QR chủ sân kiểu cũ (?host=MÃ) đã ngừng dùng → mời đăng nhập bằng tên + PIN
+                if (hostCode) { alert(dict.VI.hostCodeRetired); setHostDialog(true); }
                 try { if (localStorage.getItem(COURT_LAYOUT_KEY) === 'row') setCourtLayout('row'); } catch { /* bộ nhớ bị chặn */ }
                 try {
                     const prof = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
@@ -650,7 +651,7 @@ export default function ClassicApp() {
     return () => clearTimeout(timer);
   }, [lastResult]);
 
-  // Kết quả quét QR trong app: mã chủ sân (?host=) → cấp quyền; mã phòng (?pin= hoặc 6 số) → điền sẵn PIN
+  // Kết quả quét QR trong app: mã chủ sân kiểu cũ (?host=) → mời đăng nhập; mã phòng (?pin= hoặc 6 số) → điền sẵn PIN
   const handleScanResult = useCallback((text: string) => {
       setScannerOpen(false);
       let params: URLSearchParams | null = null;
@@ -664,9 +665,8 @@ export default function ClassicApp() {
       const hostCode = params?.get('host')?.trim();
       const pin = params?.get('pin')?.trim() || (/^\d{6}$/.test(text.trim()) ? text.trim() : '');
       if (hostCode) {
-          redeemHostCode(hostCode)
-              .then(() => { setCanHost(true); setCurrentScreen('role_select'); alert(dict.VI.hostGranted); })
-              .catch((e: ClientResponseError) => alert(dict.VI.hostRedeemError + (e?.response?.message ? ': ' + e.response.message : '')));
+          alert(dict.VI.hostCodeRetired);
+          setHostDialog(true);
       } else if (pin && /^\d{6}$/.test(pin)) {
           setRoomPin(pin);
           setCurrentScreen('guest_join');
@@ -1397,7 +1397,7 @@ export default function ClassicApp() {
           </div>
           <div className="mt-4">
             <button onClick={() => setHostDialog(true)} className="bg-black text-white border-[3px] border-black text-xs font-black uppercase tracking-widest py-2 px-4 shadow-[3px_3px_0_0_#facc15] hover:translate-x-[1px] hover:translate-y-[1px] transition-all">
-              <i className={`fa-solid ${canHost ? 'fa-user-shield' : 'fa-right-to-bracket'} mr-2`}></i>{canHost ? 'Tài khoản chủ sân' : 'Đăng nhập chủ sân'}{canHost && !currentHostName() && <span className="ml-2 text-yellow-300">(chưa đặt PIN)</span>}
+              <i className={`fa-solid ${canHost ? 'fa-user-shield' : 'fa-right-to-bracket'} mr-2`}></i>{canHost ? 'Tài khoản chủ sân' : 'Đăng nhập chủ sân'}{canHost && !currentHostName() && <span className="ml-2 text-yellow-300">(máy cũ · cần cấp tên + PIN)</span>}
             </button>
           </div>
         </div>

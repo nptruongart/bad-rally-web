@@ -9,8 +9,27 @@ const u = require('../pocketbase/pb_hooks/host_utils.js') as {
   checkName: (name: string) => string;
   checkPin: (pin: string) => string;
   afterFail: (fails: number, now: number) => { fails: number; lockUntil: number };
+  hostActive: (disabled: boolean, expiresMs: number, now: number) => boolean;
+  expiresMs: (day: string) => number;
   MAX_FAILS: number; LOCK_MS: number;
 };
+
+test('tài khoản dùng được: không bị khóa và chưa quá hạn (0 = không hạn)', () => {
+  assert.equal(u.hostActive(false, 0, 1000), true);
+  assert.equal(u.hostActive(true, 0, 1000), false);
+  assert.equal(u.hostActive(false, 2000, 1000), true);
+  assert.equal(u.hostActive(false, 1000, 1000), false);
+  assert.equal(u.hostActive(false, 999, 1000), false);
+  assert.equal(u.hostActive(true, 2000, 1000), false);
+});
+
+test('hạn dùng: rỗng = không hạn; YYYY-MM-DD = hết ngày đó theo giờ Việt Nam; sai định dạng = -1', () => {
+  assert.equal(u.expiresMs(''), 0);
+  assert.equal(u.expiresMs('2027-01-31'), Date.UTC(2027, 0, 31, 16, 59, 59));
+  assert.equal(u.expiresMs('2027-02-30'), -1);
+  assert.equal(u.expiresMs('31/01/2027'), -1);
+  assert.equal(u.expiresMs('2027-1-5'), -1);
+});
 
 test('khóa tên: bỏ khoảng trắng thừa, không phân biệt hoa thường', () => {
   assert.equal(u.hostKey('  CLB  Phú   Thọ '), 'clb phú thọ');
@@ -43,3 +62,5 @@ test('sai PIN: đếm lần sai; tới lần thứ 5 thì khóa 15 phút và đ�
   assert.deepEqual(u.afterFail(3, 1000), { fails: 4, lockUntil: 0 });
   assert.deepEqual(u.afterFail(4, 1000), { fails: 0, lockUntil: 1000 + 15 * 60_000 });
 });
+
+

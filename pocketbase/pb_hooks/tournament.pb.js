@@ -76,7 +76,7 @@ onRecordCreateRequest((e) => {
   if (e.hasSuperuserAuth()) return e.next();
   const u = require(`${__hooks}/tournament_utils.js`);
   const t = e.app.findRecordById("tournaments", e.record.getString("tournament"));
-  if (!u.isHost(t, e.auth && e.auth.id)) {
+  if (!u.isHost(t, e.auth && e.auth.getBool("is_host") ? e.auth.id : "")) {
     if (!u.registrationOpen(t)) throw new BadRequestError("Giải chưa mở hoặc đã hết hạn đăng ký.");
     const users = e.record.getStringSlice("users");
     if (users.some((x) => x !== e.auth.id)) throw new ForbiddenError("Chỉ được gắn tài khoản của chính mình.");
@@ -92,7 +92,7 @@ onRecordUpdateRequest((e) => {
   const u = require(`${__hooks}/tournament_utils.js`);
   const old = e.record.original();
   const t = e.app.findRecordById("tournaments", old.getString("tournament"));
-  if (!u.isHost(t, e.auth.id)) {
+  if (!u.isHost(t, e.auth && e.auth.getBool("is_host") ? e.auth.id : "")) {
     if (e.record.getString("tournament") !== old.getString("tournament")) throw new ForbiddenError("Không được đổi giải.");
     const before = old.getStringSlice("users"), after = e.record.getStringSlice("users");
     const added = after.filter((x) => before.indexOf(x) < 0), removed = before.filter((x) => after.indexOf(x) < 0);
@@ -116,7 +116,7 @@ onRecordCreateRequest((e) => {
   const u = require(`${__hooks}/tournament_utils.js`);
   const ctx = u.checkEntry(e.app, e.record);
   e.record.set("created_by", e.auth.id);
-  if (u.isHost(ctx.tournament, e.auth.id)) {
+  if (u.isHost(ctx.tournament, e.auth && e.auth.getBool("is_host") ? e.auth.id : "")) {
     if (!e.record.getString("status")) e.record.set("status", "approved");
   } else {
     if (!u.registrationOpen(ctx.tournament)) throw new BadRequestError("Giải chưa mở hoặc đã hết hạn đăng ký.");
@@ -138,7 +138,7 @@ onRecordUpdateRequest((e) => {
   const u = require(`${__hooks}/tournament_utils.js`);
   const old = e.record.original();
   const ctx = u.checkEntry(e.app, e.record);
-  if (!u.isHost(ctx.tournament, e.auth.id)) {
+  if (!u.isHost(ctx.tournament, e.auth && e.auth.getBool("is_host") ? e.auth.id : "")) {
     if (old.getString("created_by") !== e.auth.id) throw new ForbiddenError("Chỉ sửa được đôi do mình đăng ký.");
     if (!u.registrationOpen(ctx.tournament)) throw new BadRequestError("Đã hết hạn đăng ký.");
     if (e.record.getString("event") !== old.getString("event")) throw new ForbiddenError("Không được đổi nội dung.");
@@ -159,7 +159,7 @@ onRecordCreateRequest((e) => {
   const u = require(`${__hooks}/tournament_utils.js`);
   const p = e.app.findRecordById("participants", e.record.getString("participant"));
   const t = e.app.findRecordById("tournaments", p.getString("tournament"));
-  if (!u.isHost(t, e.auth.id) && !u.registrationOpen(t)) throw new BadRequestError("Đã hết hạn đăng ký.");
+  if (!u.isHost(t, e.auth && e.auth.getBool("is_host") ? e.auth.id : "") && !u.registrationOpen(t)) throw new BadRequestError("Đã hết hạn đăng ký.");
   e.next();
 }, "contacts");
 

@@ -11,6 +11,7 @@ pb.autoCancellation(false);
 export const roomIdFromPin = (pin: string) => `room${pin}00000`;
 
 const CREDS_KEY = 'badRallyAnon';
+const KICKED_KEY = 'badRallyHostKicked'; // tên tài khoản chủ sân vừa bị thoát khỏi máy này (bị khóa / đổi PIN)
 
 const randomToken = () => (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, '');
 
@@ -29,7 +30,12 @@ async function doAuth(): Promise<string> {
     try {
       const auth = await pb.collection('users').authRefresh();
       return auth.record.id;
-    } catch {
+    } catch (e) {
+      // Chỉ bỏ phiên khi server từ chối hẳn (tài khoản bị xóa / bị quản lý thoát). Mất mạng, server bận → giữ phiên, thử lại sau.
+      const status = (e as { status?: number })?.status;
+      if (status !== 401 && status !== 403 && status !== 404) throw e;
+      const kicked = pb.authStore.record?.host_name;
+      if (kicked) { try { localStorage.setItem(KICKED_KEY, kicked); } catch { /* bộ nhớ bị chặn */ } }
       pb.authStore.clear();
     }
   }
@@ -54,10 +60,10 @@ async function doAuth(): Promise<string> {
   return auth.record.id;
 }
 
-// Máy này đã được cấp quyền chủ sân chưa (theo phiên đăng nhập đã lưu; server vẫn kiểm tra lại khi tạo phòng)
+// Máy này đang đăng nhập tài khoản chủ sân còn dùng được (theo phiên đã lưu; server vẫn kiểm tra lại khi tạo phòng)
 export const isHostAccount = () => !!pb.authStore.record?.is_host;
 
-// ---- Đăng nhập chủ sân bằng tên + PIN (dùng lại tài khoản chủ sân trên máy / trình duyệt khác) ----
+// ---- Tài khoản chủ sân: tên + PIN do quản lý cấp ở trang /quan-ly; đăng nhập được trên nhiều máy ----
 const HOST_NAME_KEY = 'badRallyHostName';
 const errMsg = (e: unknown) => (e as { response?: { message?: string } })?.response?.message || 'Không kết nối được máy chủ, thử lại.';
 const rememberHostName = (name: string) => { try { localStorage.setItem(HOST_NAME_KEY, name); } catch { /* bộ nhớ bị chặn */ } };
@@ -73,15 +79,25 @@ export function isHostLoginSession(): boolean {
   } catch { return false; }
 }
 
-// Chủ sân đặt / đổi tên + PIN. Lỗi → ném Error với câu báo của server.
-export async function setHostCredentials(name: string, pin: string): Promise<string> {
+// Chủ sân tự đổi PIN (phải nhập đúng PIN đang dùng). Tên do quản lý đặt. Lỗi → ném Error với câu báo của server.
+// Đổi xong các máy khác bị thoát; máy này nhận phiên mới.
+export async function changeHostPin(current: string, pin: string): Promise<void> {
   await ensureAuth();
   try {
-    const r = await pb.send('/api/badrally/host-credentials', { method: 'POST', body: { name, pin } });
-    await pb.collection('users').authRefresh();
-    rememberHostName(r.name);
-    return r.name as string;
+    const r = await pb.send('/api/badrally/host-pin', { method: 'POST', body: { current, pin } });
+    pb.authStore.save(r.token, r.record);
   } catch (e) { throw new Error(errMsg(e)); }
+}
+
+// Tên tài khoản chủ sân vừa bị thoát khỏi máy này (quản lý khóa hoặc PIN đã đổi); '' nếu không có
+export const kickedHostName = () => { try { return localStorage.getItem(KICKED_KEY) || ''; } catch { return ''; } };
+const clearKicked = () => { try { localStorage.removeItem(KICKED_KEY); } catch { /* bộ nhớ bị chặn */ } };
+
+// Máy đang đăng nhập một tài khoản chủ sân nhưng tài khoản đó đã bị khóa / hết hạn → câu báo; ngược lại ''
+export function hostBlockedReason(): string {
+  const r = pb.authStore.record;
+  if (!r || r.is_host || !r.host_name) return '';
+  return r.host_disabled ? 'Tài khoản chủ sân này đang bị khóa.' : 'Tài khoản chủ sân này đã hết hạn dùng.';
 }
 
 // Đăng nhập bằng tên + PIN → máy này dùng chính tài khoản chủ sân đó (quyền chủ sân + lịch sử buổi chơi)
@@ -89,6 +105,7 @@ export async function hostLogin(name: string, pin: string): Promise<void> {
   try {
     const r = await pb.send('/api/badrally/host-login', { method: 'POST', body: { name, pin } });
     pb.authStore.save(r.token, r.record);
+    clearKicked();
     authPromise = Promise.resolve(r.record.id as string);
     rememberHostName(r.record.host_name || name);
   } catch (e) { throw new Error(errMsg(e)); }
@@ -99,11 +116,4 @@ export async function hostLogout(): Promise<void> {
   pb.authStore.clear();
   authPromise = null;
   await ensureAuth();
-}
-
-// Đổi mã mời chủ sân (từ link/QR chủ sân) lấy quyền tạo phòng cho máy này
-export async function redeemHostCode(code: string): Promise<void> {
-  await ensureAuth();
-  await pb.send('/api/badrally/redeem-host', { method: 'POST', body: { code } });
-  await pb.collection('users').authRefresh();
 }
