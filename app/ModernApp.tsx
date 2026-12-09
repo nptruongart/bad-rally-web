@@ -274,6 +274,7 @@ const dict = {
     hostExitWarning: "⚠️ BẠN LÀ CHỦ SÂN!\n\nNếu bạn thoát, phòng này sẽ bị XÓA và tất cả Khách sẽ bị ngắt kết nối.\nKết quả buổi chơi được lưu 30 ngày ở mục \"Lịch sử buổi chơi\".\nBạn có chắc chắn muốn thoát và đóng phòng?",
     sessionSaveFailed: "Không lưu được kết quả buổi chơi (mất mạng?).\nVẫn thoát và đóng phòng?",
     sessionHistoryBtn: "Lịch sử buổi chơi",
+    feeBtn: "Tính phí",
     roomDeletedTitle: "Phòng Đã Đóng",
     roomDeletedAlert: "Chủ sân đã kết thúc sự kiện và đóng phòng này. Cảm ơn bạn đã tham gia!",
     sidebar: {
@@ -483,6 +484,7 @@ const dict = {
     hostExitWarning: "⚠️ YOU ARE THE HOST!\n\nIf you exit, this room will be DELETED and all Guests will be disconnected.\nResults are kept for 30 days under \"Session history\".\nAre you sure you want to exit and close the room?",
     sessionSaveFailed: "Couldn't save this session's results (offline?).\nExit and close the room anyway?",
     sessionHistoryBtn: "Session history",
+    feeBtn: "Split costs",
     roomDeletedTitle: "Room Closed",
     roomDeletedAlert: "The host has ended the event and closed this room. Thank you for participating!",
     sidebar: {
@@ -1420,6 +1422,11 @@ export default function ModernApp() {
             {canHost && (
               <Link href="/lich-su" className="rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 font-semibold text-base px-7 py-4 backdrop-blur active:scale-[0.97] transition">
                 <i className="fa-solid fa-clock-rotate-left text-lime-400 mr-2"></i>{t.sessionHistoryBtn}
+              </Link>
+            )}
+            {canHost && (
+              <Link href="/tinh-phi" className="rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 font-semibold text-base px-7 py-4 backdrop-blur active:scale-[0.97] transition">
+                <i className="fa-solid fa-sack-dollar text-lime-400 mr-2"></i>{t.feeBtn}
               </Link>
             )}
           </div>
