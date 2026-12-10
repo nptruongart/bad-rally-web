@@ -1,5 +1,5 @@
-// Tính phí một buổi chơi: chia các khoản chi (sân, cầu, nước...) cho người tham gia, làm tròn xuống nghìn đồng,
-// phần lẻ dồn cho người thu tiền. Mỗi buổi là một bản ghi fees (trang /tinh-phi).
+// Tính phí một buổi chơi: chia các khoản chi (sân, cầu, nước...) cho người tham gia, làm tròn đến nghìn đồng gần nhất,
+// phần chênh dồn cho người thu tiền. Mỗi buổi là một bản ghi fees (trang /tinh-phi).
 
 export type FeeMethod = 'hours' | 'equal' | 'water' | 'pick'; // theo giờ chơi | chia đều | người uống nước | chỉ định
 export interface FeeMember { id: number; name: string; attend: boolean; hours: number; water: boolean }
@@ -46,6 +46,7 @@ function weights(e: FeeExpense, attending: FeeMember[]): number[] {
 }
 
 const floorK = (x: number) => Math.floor((x + 1e-6) / 1000) * 1000; // làm tròn xuống nghìn (1e-6: bù sai số phép chia)
+const roundK = (x: number) => floorK(x + 500); // nghìn gần nhất, đúng 500 đ thì lên
 
 export function calcFee(data: FeeData): FeeResult {
   const attending = data.members.filter(m => m.attend);
@@ -69,10 +70,17 @@ export function calcFee(data: FeeData): FeeResult {
     total += e.amount;
   }
 
-  // Mỗi người làm tròn xuống nghìn; người thu tiền nhận phần còn lại để tổng luôn khớp
-  const due = attending.map((m, i) => (m.id === collector ? 0 : floorK(exact[i])));
+  // Mỗi người làm tròn đến nghìn gần nhất; người thu tiền nhận phần còn lại để tổng luôn khớp.
+  // Số tiền quá nhỏ làm tròn lên vượt tổng chi (người thu tiền thành âm) thì cả buổi làm tròn xuống.
   const ci = attending.findIndex(m => m.id === collector);
-  due[ci] = total - due.reduce((s, x) => s + x, 0);
+  const split = (rk: (x: number) => number) => {
+    const d = attending.map((m, i) => (m.id === collector ? 0 : rk(exact[i])));
+    d[ci] = total - d.reduce((s, x) => s + x, 0);
+    return d;
+  };
+  let rk = roundK;
+  let due = split(rk);
+  if (due[ci] < 0) { rk = floorK; due = split(rk); }
 
   const rows: FeeRow[] = attending.map((m, i) => {
     const out = paidOut.get(m.id) || 0;
@@ -88,7 +96,7 @@ export function calcFee(data: FeeData): FeeResult {
     if (r.id === collector || r.balance === 0) continue;
     transfers.push(r.balance < 0 ? { from: r.id, to: collector, amount: -r.balance } : { from: collector, to: r.id, amount: r.balance });
   }
-  return { total, collector, roundingDiff: due[ci] - floorK(exact[ci]), rows, transfers, unassigned };
+  return { total, collector, roundingDiff: due[ci] - rk(exact[ci]), rows, transfers, unassigned };
 }
 
 // Tình trạng chuyển tiền của một người đang nợ: đã chuyển bao nhiêu, còn thiếu bao nhiêu (so với số phải chuyển HIỆN TẠI,

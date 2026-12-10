@@ -215,7 +215,7 @@ export default function FeeCalc({ title, date, initial, onSave }: {
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold truncate text-sm">{r.name}{isCollector && <span className="ml-2 text-[10px] font-semibold rounded-full bg-lime-400/15 text-lime-300 px-2 py-0.5">thu tiền</span>}</div>
                     <div className={`text-[11px] ${owes && s.sent > 0 && !s.done ? "text-amber-300" : "text-slate-500"}`}>
-                      {isCollector ? (res.roundingDiff ? `gồm ${money(res.roundingDiff)} phần lẻ làm tròn` : "phần của người thu tiền")
+                      {isCollector ? (res.roundingDiff > 0 ? `gồm ${money(res.roundingDiff)} phần lẻ làm tròn` : res.roundingDiff < 0 ? `đã trừ ${money(-res.roundingDiff)} do làm tròn` : "phần của người thu tiền")
                         : !r.attend ? `vắng · đã ứng ${money(r.paidOut)} · nhận lại ${money(r.balance)}`
                         : !owes ? (r.paidOut > 0 ? `đã ứng ${money(r.paidOut)} · ${r.balance > 0 ? `nhận lại ${money(r.balance)}` : "đã đủ"}` : "không phải góp")
                         : `${r.paidOut > 0 ? `đã ứng ${money(r.paidOut)} · chuyển thêm ${money(s.owed)} · ` : ""}${s.done ? "đã chuyển" : s.sent > 0 ? `đã chuyển ${money(s.sent)}, còn thiếu ${money(s.left)}` : "chưa chuyển"}`}
@@ -233,7 +233,7 @@ export default function FeeCalc({ title, date, initial, onSave }: {
           {owing.length > 0 && <p className="text-xs text-slate-400 mt-2">Đã chuyển đủ: <b className="text-slate-200">{doneCount}/{owing.length}</b> người · còn thiếu <b className="text-slate-200">{money(leftTotal)}</b></p>}
           {res.transfers.filter(t => t.from === res.collector).map(t => <p key={t.to} className="text-xs text-sky-300 mt-1"><i className="fa-solid fa-rotate-left mr-1"></i>{nameOf(res.collector)} trả lại {nameOf(t.to)} {money(t.amount)} (đã ứng nhiều hơn phần phải góp).</p>)}
           {res.unassigned.length > 0 && <p className="text-xs text-amber-300 mt-1"><i className="fa-solid fa-triangle-exclamation mr-1"></i>Chưa tính: {res.unassigned.map(i => data.expenses[i]?.title || "khoản chưa đặt tên").join(", ")} (chưa có ai chịu).</p>}
-          <p className="text-[11px] text-slate-500 mt-1.5">Mỗi người làm tròn xuống nghìn đồng, phần lẻ dồn cho người thu tiền.</p>
+          <p className="text-[11px] text-slate-500 mt-1.5">Mỗi người làm tròn đến nghìn đồng gần nhất (từ 500 đ thì lên), phần chênh dồn cho người thu tiền.</p>
         </>}
       </section>
 

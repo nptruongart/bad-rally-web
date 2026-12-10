@@ -27,7 +27,7 @@ const abc = (): FeeData => ({
 });
 const due = (d: FeeData) => Object.fromEntries(calcFee(d).rows.map(r => [r.name, r.due]));
 
-test('khớp kết quả file Excel: làm tròn xuống nghìn, phần lẻ dồn cho người thu tiền', () => {
+test('khớp kết quả file Excel: làm tròn đến nghìn gần nhất, phần chênh dồn cho người thu tiền', () => {
   const r = calcFee(excel());
   assert.equal(r.total, 430000);
   assert.deepEqual(due(excel()), { 'Liên': 77000, 'Cường': 75000, 'Dean': 53000, 'Tơn': 75000, 'N.Phi': 75000, 'Nguyên': 75000 });
@@ -108,7 +108,7 @@ test('khoản chỉ định bỏ qua người không tham gia', () => {
   assert.deepEqual(due(d), { 'Liên': 0, 'Cường': 45000, 'Dean': 45000, 'Tơn': 0, 'N.Phi': 0, 'Nguyên': 0 });
 });
 
-test('số lẻ dưới nghìn luôn làm tròn XUỐNG, người thu tiền không bao giờ âm', () => {
+test('làm tròn lên mà vượt tổng chi thì cả buổi làm tròn xuống, người thu tiền không bao giờ âm', () => {
   const d = abc();
   d.members[0].hours = 0; // người thu tiền không chơi
   d.expenses = [{ title: 'Sân', payer: 0, amount: 1999, method: 'hours', picked: [] }];
@@ -242,4 +242,20 @@ test('nextFee: chưa có buổi nào → bảng trống với 3 khoản mặc đ
 test('dayVN / dayText: ngày theo giờ Việt Nam', () => {
   assert.equal(dayVN(Date.UTC(2026, 11, 8, 18, 30)), '2026-12-09'); // 01:30 ngày 09/12 giờ VN
   assert.equal(dayText('2026-12-09'), '09/12/2026');
+});
+
+test('66.667 đ làm tròn LÊN 67.000 đ; người thu tiền nhận phần còn lại', () => {
+  const d = abc();
+  d.expenses[0].amount = 200000;
+  assert.deepEqual(due(d), { A: 66000, B: 67000, C: 67000 });
+  assert.equal(calcFee(d).roundingDiff, -1000);
+});
+
+test('đúng 500 đ lẻ thì làm tròn lên, dưới 500 đ thì làm tròn xuống', () => {
+  const d = abc();
+  d.members.push({ id: 3, name: 'D', attend: true, hours: 2, water: false });
+  d.expenses[0].amount = 302000; // 75.500 đ mỗi người
+  assert.deepEqual(due(d), { A: 74000, B: 76000, C: 76000, D: 76000 });
+  d.expenses[0].amount = 301000; // 75.250 đ mỗi người
+  assert.deepEqual(due(d), { A: 76000, B: 75000, C: 75000, D: 75000 });
 });
